@@ -11,6 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Loyiha papkasini topish
+        run: |
+          S=$(find . -name settings.gradle.kts -not -path './.git/*' | head -n1)
+          if [ -z "$S" ]; then
+            echo "settings.gradle.kts topilmadi. Repo tarkibi:"; ls -R | head -50; exit 1
+          fi
+          echo "PROJ=$(dirname "$S")" >> "$GITHUB_ENV"
+          echo "Loyiha: $(dirname "$S")"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -21,16 +30,15 @@ jobs:
           gradle-version: 8.5
 
       - name: Assets tayyorlash (unzip)
+        working-directory: ${{ env.PROJ }}
         run: |
           A=app/src/main/assets
           mkdir -p "$A"
           sudo apt-get install -y unzip >/dev/null
-          # repoda game.zip bo'lsa (root yoki assets/) uni assets/ ga ochamiz
           for Z in game.zip "$A/game.zip"; do
             if [ -f "$Z" ]; then unzip -o "$Z" -d "$A"; fi
           done
           rm -f "$A/game.zip"
-          # zip ichida papka bo'lib chiqqan bo'lsa game.xapk ni assets/ ildiziga ko'taramiz
           if [ ! -f "$A/game.xapk" ]; then
             F=$(find "$A" -name game.xapk | head -n1)
             if [ -n "$F" ]; then mv "$F" "$A/game.xapk"; fi
@@ -38,9 +46,10 @@ jobs:
           ls -la "$A"
 
       - name: Build
+        working-directory: ${{ env.PROJ }}
         run: gradle assembleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: game-installer
-          path: app/build/outputs/apk/release/*.apk
+          path: ${{ env.PROJ }}/app/build/outputs/apk/release/*.apk
