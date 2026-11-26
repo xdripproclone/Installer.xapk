@@ -11,13 +11,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Loyiha papkasini topish
+      - name: Loyihani topish (kerak bo'lsa zip'dan ochish)
         run: |
-          S=$(find . -name settings.gradle.kts -not -path './.git/*' | head -n1)
+          sudo apt-get install -y unzip >/dev/null
+          find_proj() {
+            find . -name settings.gradle.kts -not -path './.git/*' -not -path './_src/*' | head -n1
+          }
+          S=$(find_proj)
+          if [ -z "$S" ]; then
+            # loyiha ochilmagan: ichida settings.gradle.kts bor zip'ni ochamiz
+            for Z in ./*.zip; do
+              [ -f "$Z" ] || continue
+              if unzip -l "$Z" | grep -q 'settings.gradle.kts'; then
+                mkdir -p _src && unzip -oq "$Z" -d _src
+                break
+              fi
+            done
+            S=$(find . -name settings.gradle.kts -not -path './.git/*' | head -n1)
+          fi
           if [ -z "$S" ]; then
             echo "settings.gradle.kts topilmadi. Repo tarkibi:"; ls -R | head -50; exit 1
           fi
-          echo "PROJ=$(dirname "$S")" >> "$GITHUB_ENV"
+          echo "PROJ=$(realpath "$(dirname "$S")")" >> "$GITHUB_ENV"
           echo "Loyiha: $(dirname "$S")"
 
       - uses: actions/setup-java@v4
@@ -34,8 +49,7 @@ jobs:
         run: |
           A=app/src/main/assets
           mkdir -p "$A"
-          sudo apt-get install -y unzip >/dev/null
-          for Z in game.zip "$A/game.zip"; do
+          for Z in "$GITHUB_WORKSPACE/game.zip" "$A/game.zip"; do
             if [ -f "$Z" ]; then unzip -o "$Z" -d "$A"; fi
           done
           rm -f "$A/game.zip"
