@@ -1,0 +1,46 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.5
+
+      - name: Assets tayyorlash (unzip)
+        run: |
+          A=app/src/main/assets
+          mkdir -p "$A"
+          sudo apt-get install -y unzip >/dev/null
+          # repoda game.zip bo'lsa (root yoki assets/) uni assets/ ga ochamiz
+          for Z in game.zip "$A/game.zip"; do
+            if [ -f "$Z" ]; then unzip -o "$Z" -d "$A"; fi
+          done
+          rm -f "$A/game.zip"
+          # zip ichida papka bo'lib chiqqan bo'lsa game.xapk ni assets/ ildiziga ko'taramiz
+          if [ ! -f "$A/game.xapk" ]; then
+            F=$(find "$A" -name game.xapk | head -n1)
+            if [ -n "$F" ]; then mv "$F" "$A/game.xapk"; fi
+          fi
+          ls -la "$A"
+
+      - name: Build
+        run: gradle assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: game-installer
+          path: app/build/outputs/apk/release/*.apk
